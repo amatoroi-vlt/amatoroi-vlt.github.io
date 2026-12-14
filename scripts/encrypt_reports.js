@@ -44,6 +44,7 @@ const args = process.argv.slice(2);
 let masterPassword = process.env.REPORTS_PASSWORD || '';
 let researchPassword = process.env.RESEARCH_PASSWORD || '';
 let generalPassword = process.env.GENERAL_PASSWORD || '';
+const targetFiles = [];
 
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
@@ -59,6 +60,11 @@ for (let i = 0; i < args.length; i++) {
     generalPassword = args[++i] || '';
   } else if (arg.startsWith('--general-password=')) {
     generalPassword = arg.split('=')[1] || '';
+  } else if (arg === '--file' || arg === '-f') {
+    if (args[i + 1]) targetFiles.push(args[++i]);
+  } else if (arg.startsWith('--file=')) {
+    const f = arg.slice('--file='.length);
+    if (f) targetFiles.push(f);
   }
 }
 
@@ -510,14 +516,30 @@ function run() {
     process.exit(1);
   }
 
-  const allFiles = getAllFiles(SRC_DIR);
-  const htmlFiles = allFiles.filter(f => f.endsWith('.html'));
+  let htmlFiles;
+  const isSelective = targetFiles.length > 0;
 
-  console.log(`Found ${htmlFiles.length} HTML reports to encrypt.`);
+  if (isSelective) {
+    htmlFiles = targetFiles.map(raw => {
+      const normalized = raw.replace(/^(\.\/)?(reports_src|reports)\//, '');
+      const fullPath = path.resolve(SRC_DIR, normalized);
+      if (!fs.existsSync(fullPath)) {
+        console.error(`Error: Target file not found in reports_src/: ${normalized} (${fullPath})`);
+        process.exit(1);
+      }
+      return fullPath;
+    });
+    console.log(`Selective mode: encrypting ${htmlFiles.length} targeted report(s).`);
+  } else {
+    const allFiles = getAllFiles(SRC_DIR);
+    htmlFiles = allFiles.filter(f => f.endsWith('.html'));
+    console.log(`Found ${htmlFiles.length} HTML reports to encrypt.`);
+  }
   console.log(`- Research Vault: [Configured]`);
   console.log(`- General/Invest Vault: [Configured]\n`);
 
   let encryptedCount = 0;
+  const encryptedRelKeys = new Set();
 
   for (const srcFile of htmlFiles) {
     const relPath = path.relative(SRC_DIR, srcFile);
@@ -556,30 +578,40 @@ function run() {
 
     fs.writeFileSync(destFile, wrappedHtml, 'utf8');
     encryptedCount++;
+    encryptedRelKeys.add('reports/' + relPath.split(path.sep).join('/'));
     console.log(`  [OK] Encrypted: [${vaultType}] ${relPath}`);
   }
 
   // Handle summaries.json
   const srcSummaries = path.join(SRC_DIR, 'summaries.json');
   const destSummaries = path.join(DEST_DIR, 'summaries.json');
-  if (fs.existsSync(srcSummaries)) {
+  if (fs.existsSync(srcSummaries) || fs.existsSync(destSummaries)) {
     try {
-      const summaries = JSON.parse(fs.readFileSync(srcSummaries, 'utf8'));
-      const maskedSummaries = {};
-      for (const [key, val] of Object.entries(summaries)) {
+      const srcMap = fs.existsSync(srcSummaries) ? JSON.parse(fs.readFileSync(srcSummaries, 'utf8')) : {};
+      const existingDest = fs.existsSync(destSummaries) ? JSON.parse(fs.readFileSync(destSummaries, 'utf8')) : {};
+      const maskedSummaries = isSelective ? { ...existingDest } : {};
+
+      const keysToProcess = isSelective
+        ? Array.from(encryptedRelKeys)
+        : Object.keys(srcMap);
+
+      for (const key of keysToProcess) {
+        const val = srcMap[key] || existingDest[key] || {};
         const targetPath = path.join(ROOT_DIR, key);
-        let newHash = val.hash;
+        let newHash = val.hash || '';
         if (fs.existsSync(targetPath)) {
           const buf = fs.readFileSync(targetPath);
           newHash = crypto.createHash('sha1').update(buf).digest('hex');
         }
-        maskedSummaries[key] = {
+        const entry = {
           hash: newHash,
           summary: '🔒 암호화된 보호 보고서입니다. 열람하려면 비밀번호가 필요합니다.'
         };
+        if (val.volatile) entry.volatile = true;
+        maskedSummaries[key] = entry;
       }
       fs.writeFileSync(destSummaries, JSON.stringify(maskedSummaries, null, 2), 'utf8');
-      console.log(`\n  [OK] Generated sanitized summaries.json with updated hashes.`);
+      console.log(`\n  [OK] Updated sanitized summaries.json (${isSelective ? 'selective' : 'full'}).`);
     } catch (e) {
       console.warn(`  [WARN] Failed to process summaries.json:`, e.message);
     }

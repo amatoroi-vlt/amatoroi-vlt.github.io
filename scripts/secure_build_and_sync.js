@@ -18,8 +18,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 console.log('🔄 [Pensieve Secure Build] 자동 암호화 및 동기화 파이프라인 시작...');
 
-// 1. Run encryption
-execFileSync('node', [path.join(__dirname, 'encrypt_reports.js')], {
+// 1. Run encryption (forwards CLI args such as --file)
+const extraArgs = process.argv.slice(2);
+execFileSync('node', [path.join(__dirname, 'encrypt_reports.js'), ...extraArgs], {
   stdio: 'inherit',
   cwd: ROOT_DIR
 });
