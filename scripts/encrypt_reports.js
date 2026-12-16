@@ -105,7 +105,7 @@ function extractTitle(htmlContent) {
 function inlineLocalAssets(htmlContent, htmlFilePath) {
   const htmlDir = path.dirname(htmlFilePath);
   
-  return htmlContent.replace(/<img([^>]+)src=["']([^"']+)["']([^>]*)>/gi, (match, prefix, src, suffix) => {
+  let result = htmlContent.replace(/<img([^>]+)src=["']([^"']+)["']([^>]*)>/gi, (match, prefix, src, suffix) => {
     if (src.startsWith('data:') || src.startsWith('http://') || src.startsWith('https://')) {
       return match;
     }
@@ -125,6 +125,22 @@ function inlineLocalAssets(htmlContent, htmlFilePath) {
     }
     return match;
   });
+
+  // Inline local PDF download links into encrypted HTML payload (no plain PDF on GitHub)
+  result = result.replace(/<a([^>]+)href=["']([^"']+\.pdf)["']([^>]*)>/gi, (match, prefix, href, suffix) => {
+    if (href.startsWith('data:') || href.startsWith('http://') || href.startsWith('https://')) {
+      return match;
+    }
+    const resolvedPath = path.resolve(htmlDir, href);
+    if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
+      const fileBuffer = fs.readFileSync(resolvedPath);
+      const base64Data = fileBuffer.toString('base64');
+      return `<a${prefix}href="#" data-pdf-base64="${base64Data}"${suffix}>`;
+    }
+    return match;
+  });
+
+  return result;
 }
 
 function encryptAesGcm(text, pass) {
