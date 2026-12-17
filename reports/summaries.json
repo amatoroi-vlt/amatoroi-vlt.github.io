@@ -171,5 +171,10 @@
   "reports/Research/1992_ortiz_beta_spectra_lsc_ko.html": {
     "hash": "33420e8d0e0a746ecbe0611c7655a6d737b88035",
     "summary": "🔒 암호화된 보호 보고서입니다. 열람하려면 비밀번호가 필요합니다."
+  },
+  "reports/Overwatch/core_news.html": {
+    "hash": "6478f53269ed0ec9bb5f3bcf0cc654dd2103063e",
+    "summary": "🔒 암호화된 보호 보고서입니다. 열람하려면 비밀번호가 필요합니다.",
+    "volatile": true
   }
 }
