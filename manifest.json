@@ -4,16 +4,16 @@
       "name": "Overwatch",
       "files": [
         {
+          "name": "코어 종목 뉴스 브리핑 (GOOG · PATH)",
+          "path": "reports/Overwatch/core_news.html",
+          "date": "2026-12-26T07:34:58+09:00",
+          "summary": "🔒 암호화된 보호 보고서입니다. 열람하려면 비밀번호가 필요합니다."
+        },
+        {
           "name": "DeepTrX Live Model Report",
           "path": "reports/Overwatch/live_report.html",
           "date": "2026-12-25T09:10:05+09:00",
           "summary": ""
-        },
-        {
-          "name": "코어 종목 뉴스 브리핑 (GOOG · PATH)",
-          "path": "reports/Overwatch/core_news.html",
-          "date": "2026-12-25T07:50:42+09:00",
-          "summary": "🔒 암호화된 보호 보고서입니다. 열람하려면 비밀번호가 필요합니다."
         },
         {
           "name": "논문 아카이브",
